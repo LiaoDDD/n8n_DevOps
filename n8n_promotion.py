@@ -236,16 +236,21 @@ def main():
     if not cred_ids:
         print("==> [PREVIEW] 未解析到任何 credentials（此 workflow 可能不需憑證）。")
     else:
-        print(f"==> [PREVIEW] 解析到 credentials IDs: {', '.join(cred_ids)}")
-        ids_str = ",".join(cred_ids)
+        # 排序只是讓輸出順序固定，方便閱讀
+        cred_list = sorted(cred_ids)
+        print(f"==> [PREVIEW] 解析到 credentials IDs: {', '.join(cred_list)}")
         decrypt_flag = "--decrypted" if decrypt_creds else ""
-        print(f"==> [PREVIEW] 匯出 credentials → {export_dir}/{creds_file}")
-        docker_exec(
-            preview,
-            f"cd {export_dir} && "
-            f"n8n export:credentials --id={ids_str} "
-            f"--output='{creds_file}' {decrypt_flag}"
-        )
+
+        # 對每個 credential ID 各匯出一個檔案
+        for cid in cred_list:
+            cred_file = f"{wf_name}_cred_{cid}.json"
+            print(f"==> [PREVIEW] 匯出 credential {cid} → {export_dir}/{cred_file}")
+            docker_exec(
+                preview,
+                f"cd {export_dir} && "
+                f"n8n export:credentials --id={cid} "
+                f"--output='{cred_file}' {decrypt_flag}"
+            )
 
     # ------------------------------------------------
     # 下面開始是 prod 端的動作
@@ -255,12 +260,16 @@ def main():
     # STEP 9 (自動版)：在 prod 匯入 credentials
     # 手動對應：n8n import:credentials --input="測試_cre.json"
     if cred_ids:
-        print(f"==> [PROD] 匯入 credentials 檔案 {creds_file}")
-        docker_exec(
-            prod,
-            f"cd {export_dir} && "
-            f"n8n import:credentials --input='{creds_file}'"
-        )
+        cred_list = sorted(cred_ids)
+        print("==> [PROD] 開始匯入 credentials ...")
+        for cid in cred_list:
+            cred_file = f"{wf_name}_cred_{cid}.json"
+            print(f"==> [PROD] 匯入 credential {cid} ← {cred_file}")
+            docker_exec(
+                prod,
+                f"cd {export_dir} && "
+                f"n8n import:credentials --input='{cred_file}'"
+            )
     else:
         print("==> [PROD] 無 credentials 需要匯入。")
 
